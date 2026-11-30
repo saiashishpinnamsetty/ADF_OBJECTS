@@ -3,7 +3,7 @@
 	"properties": {
 		"activities": [
 			{
-				"name": "get_data_from_json_site_with_pagination_skip",
+				"name": "copy_from_json_site_with_pagination_skip",
 				"type": "Copy",
 				"dependsOn": [],
 				"policy": {
