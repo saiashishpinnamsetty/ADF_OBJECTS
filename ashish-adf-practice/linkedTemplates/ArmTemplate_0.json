@@ -1,0 +1,384 @@
+{
+	"$schema": "http://schema.management.azure.com/schemas/2015-01-01/deploymentTemplate.json#",
+	"contentVersion": "1.0.0.0",
+	"parameters": {
+		"factoryName": {
+			"type": "string",
+			"metadata": "Data Factory name",
+			"defaultValue": "ashish-adf-practice"
+		},
+		"connect_to_adls_accountKey": {
+			"type": "secureString",
+			"metadata": "Secure string for 'accountKey' of 'connect_to_adls'"
+		},
+		"connect_to_adls_properties_typeProperties_url": {
+			"type": "string",
+			"defaultValue": "https://ashishstoragepractice.dfs.core.windows.net/"
+		},
+		"connect_to_dummyjson_properties_typeProperties_url": {
+			"type": "string",
+			"defaultValue": "https://dummyjson.com"
+		}
+	},
+	"variables": {
+		"factoryId": "[concat('Microsoft.DataFactory/factories/', parameters('factoryName'))]"
+	},
+	"resources": [
+		{
+			"name": "[concat(parameters('factoryName'), '/connect_to_adls')]",
+			"type": "Microsoft.DataFactory/factories/linkedServices",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"annotations": [],
+				"type": "AzureBlobFS",
+				"typeProperties": {
+					"url": "[parameters('connect_to_adls_properties_typeProperties_url')]",
+					"accountKey": {
+						"type": "SecureString",
+						"value": "[parameters('connect_to_adls_accountKey')]"
+					}
+				}
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/connect_to_dummyjson')]",
+			"type": "Microsoft.DataFactory/factories/linkedServices",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"annotations": [],
+				"type": "RestService",
+				"typeProperties": {
+					"url": "[parameters('connect_to_dummyjson_properties_typeProperties_url')]",
+					"enableServerCertificateValidation": true,
+					"authenticationType": "Anonymous"
+				}
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/sink_dataset')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "connect_to_adls",
+					"type": "LinkedServiceReference"
+				},
+				"folder": {
+					"name": "fetch_rest_api_to_csv_with_pagination"
+				},
+				"annotations": [],
+				"type": "DelimitedText",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileName": "ashish.csv",
+						"folderPath": "dummy",
+						"fileSystem": "target"
+					},
+					"columnDelimiter": ",",
+					"escapeChar": "\\",
+					"firstRowAsHeader": true,
+					"quoteChar": "\""
+				},
+				"schema": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/connect_to_adls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/source_dummyjson_dataset')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "connect_to_dummyjson",
+					"type": "LinkedServiceReference"
+				},
+				"folder": {
+					"name": "fetch_rest_api_to_csv_with_pagination"
+				},
+				"annotations": [],
+				"type": "RestResource",
+				"typeProperties": {
+					"relativeUrl": "products?limit=10&skip={skip}"
+				},
+				"schema": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/connect_to_dummyjson')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/fetch_rest_api_data_pipeline')]",
+			"type": "Microsoft.DataFactory/factories/pipelines",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"activities": [
+					{
+						"name": "get_data_from_json_site_with_pagination_skip",
+						"type": "Copy",
+						"dependsOn": [],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"source": {
+								"type": "RestSource",
+								"httpRequestTimeout": "00:01:40",
+								"requestInterval": "00.00:00:00.010",
+								"requestMethod": "GET",
+								"paginationRules": {
+									"QueryParameters.{skip}": "RANGE:0:60:10"
+								}
+							},
+							"sink": {
+								"type": "DelimitedTextSink",
+								"storeSettings": {
+									"type": "AzureBlobFSWriteSettings"
+								},
+								"formatSettings": {
+									"type": "DelimitedTextWriteSettings",
+									"quoteAllText": true,
+									"fileExtension": ".txt"
+								}
+							},
+							"enableStaging": false,
+							"translator": {
+								"type": "TabularTranslator",
+								"mappings": [
+									{
+										"source": {
+											"path": "[['id']"
+										},
+										"sink": {
+											"name": "id"
+										}
+									},
+									{
+										"source": {
+											"path": "[['title']"
+										},
+										"sink": {
+											"name": "title"
+										}
+									},
+									{
+										"source": {
+											"path": "[['description']"
+										},
+										"sink": {
+											"name": "description"
+										}
+									},
+									{
+										"source": {
+											"path": "[['category']"
+										},
+										"sink": {
+											"name": "category"
+										}
+									},
+									{
+										"source": {
+											"path": "[['price']"
+										},
+										"sink": {
+											"name": "price"
+										}
+									},
+									{
+										"source": {
+											"path": "[['discountPercentage']"
+										},
+										"sink": {
+											"name": "discountPercentage"
+										}
+									},
+									{
+										"source": {
+											"path": "[['rating']"
+										},
+										"sink": {
+											"name": "products'][0]['rating"
+										}
+									},
+									{
+										"source": {
+											"path": "[['stock']"
+										},
+										"sink": {
+											"name": "stock"
+										}
+									},
+									{
+										"source": {
+											"path": "[['brand']"
+										},
+										"sink": {
+											"name": "brand"
+										}
+									},
+									{
+										"source": {
+											"path": "[['sku']"
+										},
+										"sink": {
+											"name": "sku"
+										}
+									},
+									{
+										"source": {
+											"path": "[['weight']"
+										},
+										"sink": {
+											"name": "weight"
+										}
+									},
+									{
+										"source": {
+											"path": "[['dimensions']['width']"
+										},
+										"sink": {
+											"name": "width"
+										}
+									},
+									{
+										"source": {
+											"path": "[['dimensions']['height']"
+										},
+										"sink": {
+											"name": "height"
+										}
+									},
+									{
+										"source": {
+											"path": "[['dimensions']['depth']"
+										},
+										"sink": {
+											"name": "depth"
+										}
+									},
+									{
+										"source": {
+											"path": "[['warrantyInformation']"
+										},
+										"sink": {
+											"name": "warrantyInformation"
+										}
+									},
+									{
+										"source": {
+											"path": "[['shippingInformation']"
+										},
+										"sink": {
+											"name": "shippingInformation"
+										}
+									},
+									{
+										"source": {
+											"path": "[['availabilityStatus']"
+										},
+										"sink": {
+											"name": "availabilityStatus"
+										}
+									},
+									{
+										"source": {
+											"path": "[['returnPolicy']"
+										},
+										"sink": {
+											"name": "returnPolicy"
+										}
+									},
+									{
+										"source": {
+											"path": "[['minimumOrderQuantity']"
+										},
+										"sink": {
+											"name": "minimumOrderQuantity"
+										}
+									},
+									{
+										"source": {
+											"path": "[['meta']['createdAt']"
+										},
+										"sink": {
+											"name": "createdAt"
+										}
+									},
+									{
+										"source": {
+											"path": "[['meta']['updatedAt']"
+										},
+										"sink": {
+											"name": "updatedAt"
+										}
+									},
+									{
+										"source": {
+											"path": "[['meta']['barcode']"
+										},
+										"sink": {
+											"name": "barcode"
+										}
+									},
+									{
+										"source": {
+											"path": "[['meta']['qrCode']"
+										},
+										"sink": {
+											"name": "qrCode"
+										}
+									},
+									{
+										"source": {
+											"path": "[['thumbnail']"
+										},
+										"sink": {
+											"name": "thumbnail"
+										}
+									}
+								],
+								"collectionReference": "$['products']"
+							}
+						},
+						"inputs": [
+							{
+								"referenceName": "source_dummyjson_dataset",
+								"type": "DatasetReference",
+								"parameters": {}
+							}
+						],
+						"outputs": [
+							{
+								"referenceName": "sink_dataset",
+								"type": "DatasetReference",
+								"parameters": {}
+							}
+						]
+					}
+				],
+				"policy": {
+					"elapsedTimeMetric": {}
+				},
+				"folder": {
+					"name": "fetch_rest_api_with_pagination"
+				},
+				"annotations": [],
+				"lastPublishTime": "2026-11-30T07:16:23Z"
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/datasets/source_dummyjson_dataset')]",
+				"[concat(variables('factoryId'), '/datasets/sink_dataset')]"
+			]
+		}
+	]
+}
