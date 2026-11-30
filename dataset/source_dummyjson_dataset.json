@@ -1,0 +1,19 @@
+{
+	"name": "source_dummyjson_dataset",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "connect_to_dummyjson",
+			"type": "LinkedServiceReference"
+		},
+		"folder": {
+			"name": "fetch_rest_api_to_csv_with_pagination"
+		},
+		"annotations": [],
+		"type": "RestResource",
+		"typeProperties": {
+			"relativeUrl": "products?limit=10&skip={skip}"
+		},
+		"schema": []
+	},
+	"type": "Microsoft.DataFactory/factories/datasets"
+}
